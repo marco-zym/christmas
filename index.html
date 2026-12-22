@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>圣诞快乐</title>
+  <meta name="claude:search" content="圣诞祝福网页：可拖动旋转的 3D 圣诞树，点按钮添加装饰，附圣诞节与元旦倒计时和祝福语。雪夜风格。">
+  <style>
+    /* 自定义字体 dwrg.woff2 在切换时动态加载 */
+    :root {
+      color-scheme: dark;
+      --sky: #10264a;
+      --deep: #081530;
+      --snow: #eef4ff;
+      --gold: #f4c65d;
+      --berry: #d9434f;
+      --line: #ffffff24;
+      box-sizing: border-box;
+      padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 0);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+    }
+
+    html,
+    body {
+      height: 100%;
+    }
+
+    body {
+      background: radial-gradient(circle at 30% 0, var(--sky), var(--deep) 75%) var(--deep);
+      color: var(--snow);
+      font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      transition: font-family 0.1s;
+    }
+
+    /* 当使用自定义字体时，body 会获得 .font-dwrg 类 */
+    body.font-dwrg {
+      font-family: 'dwrg', system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    main {
+      min-height: 100%;
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 24px;
+      padding: 24px;
+    }
+
+    .left {
+      display: flex;
+      flex-direction: column;
+      min-height: 520px;
+    }
+
+    .stage {
+      flex: 1;
+      position: relative;
+      min-height: 0;
+    }
+
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: pan-y;
+      cursor: grab;
+    }
+
+    .btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    button {
+      font: inherit;
+      font-size: 17px;
+      color: var(--snow);
+      background: #ffffff12;
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      padding: 8px 16px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      border-color: var(--gold);
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 2px;
+    }
+
+    .right {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 32px;
+    }
+
+    h2 {
+      font-weight: 400;
+      font-size: 20px;
+      margin-bottom: 8px;
+    }
+
+    .cd {
+      border-bottom: 1px solid var(--line);
+      padding: 16px 0;
+    }
+
+    .time {
+      display: flex;
+      gap: 14px;
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .time b {
+      font-weight: 400;
+      font-size: clamp(30px, 3.6vw, 48px);
+    }
+
+    .time small {
+      font-size: 14px;
+      color: var(--snow);
+      margin-left: 2px;
+    }
+
+    .wish {
+      text-align: center;
+      line-height: 2;
+      font-size: 18px;
+    }
+
+    .wish h1 {
+      font-weight: 400;
+      font-size: clamp(34px, 4vw, 52px);
+      color: var(--gold);
+      margin-bottom: 8px;
+    }
+
+    #code {
+      display: block;
+      margin: 12px auto 0;
+      width: 180px;
+      height: 40px;
+      background: transparent;
+      border: 0;
+      outline: 0;
+      color: transparent;
+      caret-color: transparent;
+      text-align: center;
+      cursor: default;
+      font-size: 16px;
+    }
+
+    #code::selection {
+      background: transparent;
+    }
+
+    dialog {
+      margin: auto;
+      width: min(88vw, 420px);
+      padding: 28px;
+      background: #fffaf0;
+      color: #3a1d20;
+      border: 3px double var(--berry);
+      border-radius: 12px;
+      font: 18px/2 'dwrg', system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      text-align: center;
+    }
+
+    dialog::backdrop {
+      background: #040a18cc;
+    }
+
+    dialog button {
+      color: #fff;
+      background: var(--berry);
+      margin-top: 16px;
+    }
+
+    @media (max-width: 760px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+
+      .left {
+        height: 80vh;
+      }
+    }
+
+    #lang, #font-toggle {
+      position: fixed;
+      right: 16px;
+      z-index: 5;
+    }
+
+    #lang {
+      top: calc(env(safe-area-inset-top, 0px) + 12px);
+    }
+
+    #font-toggle {
+      top: calc(env(safe-area-inset-top, 0px) + 56px);
+    }
+
+    main {
+      padding-top: 108px;
+    }
+  </style>
+</head>
+<body>
+  <button id="lang">English</button>
+  <button id="font-toggle">切换字体</button>
+  <main>
+    <section class="left">
+      <div class="stage"><canvas id="c" aria-label="旋转的圣诞树，可左右拖动"></canvas></div>
+      <div class="btns" id="btns">
+        <button data-t="ball">挂彩球</button>
+        <button data-t="light">缠彩灯</button>
+        <button data-t="bell">挂铃铛</button>
+        <button data-t="cane">挂糖果手杖</button>
+        <button data-t="gift">放礼物</button>
+        <button data-t="star">点亮树顶星</button>
+        <button data-t="clear">清空装饰</button>
+        <button id="spin">停止旋转</button>
+      </div>
+    </section>
+    <section class="right">
+      <div>
+        <div class="cd">
+          <h2>距离圣诞节</h2>
+          <div class="time" id="xmas" role="timer"></div>
+        </div>
+        <div class="cd">
+          <h2>距离元旦</h2>
+          <div class="time" id="ny" role="timer"></div>
+        </div>
+      </div>
+      <div class="wish">
+        <h1>圣诞快乐</h1>
+        <p>愿你的冬天有暖灯，有热汤，有想见的人。<br>愿所有的等待都有回音，<br>新的一年，平安喜乐，万事顺遂。</p>
+        <input id="code" inputmode="numeric" autocomplete="off" aria-label="隐藏的数字输入框">
+      </div>
+    </section>
+  </main>
+  <dialog id="dlg">
+    <p id="msg"></p>
+    <form method="dialog"><button>收下祝福</button></form>
+  </dialog>
+  <script>
+    // 彩蛋列表：num 是要输入的数字，text 是弹出的文字（\n 表示换行），可自行增删
+    const SECRETS = [
+      { num: '1225', text: '圣诞快乐！', en: 'Merry Christmas!' },
+      { num: '0101', text: '新年快乐！', en: 'Happy New Year!' },
+      { num: '5', text: '第五人格', en: 'Identity V'},
+      { num: '05', text: '⭐️\n《打》\n《打不》\n《打不打》\n《打第五不》\n《来打第五不》\n《来不来打第五》\n《打不打第五人格》\n《来和我打第五人格》\n老子\n才是\n老大', en: '⭐️\nPlay\nPlay or\nPlay or not\nPlay Fifth or not\nCome play Fifth or not\nWanna play Fifth or not\nWanna play Identity V or not\nCome play Identity V with me\nI\'m\nThe\nBoss'},
+      { num: '487', text: '老子才是老大！', en: 'I\'m the boss!' }
+    ];
+
+    const cv = document.getElementById('c'), g = cv.getContext('2d');
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let W, H, angle = 0, drag = null, star = false, items = [];
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    const pick = a => a[Math.random() * a.length | 0];
+    const colors = ['#d9434f', '#f4c65d', '#5bb8f0', '#e88ad0', '#ffffff'];
+    // 坐标：y 从 0（树底）到 1（树顶）
+    const radius = y => .42 * (1 - y) * (1 - .25 * ((y * 6) % 1)) + .015;
+    const needles = Array.from({ length: 2400 }, () => {
+      const y = 1 - Math.sqrt(Math.random());
+      return { y, a: rnd(0, 7), r: radius(y) * rnd(.55, 1), c: pick(['#1f6b45', '#2b8556', '#175238', '#3a9a63']) };
+    });
+    const snow = Array.from({ length: 90 }, () => [Math.random(), Math.random(), rnd(.6, 2.4)]);
+
+    // 系统开启“减少动态效果”时，默认不旋转
+    let paused = still, lang = 'zh';
+    const spin = document.getElementById('spin');
+    const label = () => spin.textContent = lang === 'zh' ? (paused ? '继续旋转' : '停止旋转') : (paused ? 'Resume spin' : 'Stop spin');
+    spin.onclick = () => { paused = !paused; label() };
+    label();
+
+    function add(t) {
+      if (t === 'clear') { items = []; star = false; return }
+      if (t === 'star') { star = true; return }
+      const n = { ball: 8, light: 30, bell: 5, cane: 5, gift: 2 }[t];
+      for (let i = 0; i < n; i++) {
+        const y = t === 'gift' ? 0 : rnd(.05, .82);
+        items.push({
+          t,
+          y,
+          a: rnd(0, 7),
+          r: t === 'gift' ? rnd(.2, .48) : radius(y) + .015,
+          c: pick(colors),
+          p: rnd(0, 7)
+        });
+      }
+      if (items.length > 600) items.splice(0, items.length - 600);
+    }
+
+    document.getElementById('btns').onclick = e => {
+      const t = e.target.dataset.t;
+      if (t) add(t);
+    };
+
+    function circle(x, y, r, c) {
+      g.fillStyle = c;
+      g.beginPath();
+      g.arc(x, y, r, 0, 7);
+      g.fill();
+    }
+
+    function drawStar(x, y, r) {
+      g.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * .45 : r;
+        g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q);
+      }
+      g.fillStyle = '#ffd966';
+      g.shadowColor = '#ffd966';
+      g.shadowBlur = 30;
+      g.fill();
+      g.shadowBlur = 0;
+    }
+
+    function deco(o, x, y, s, time) {
+      const u = s * .022;
+      if (o.t === 'ball') {
+        circle(x, y, u, o.c);
+        circle(x - u * .3, y - u * .3, u * .28, '#ffffffaa');
+      }
+      if (o.t === 'light') {
+        g.shadowColor = o.c;
+        g.shadowBlur = 14;
+        g.globalAlpha = still ? 1 : .55 + .45 * Math.sin(time / 300 + o.p);
+        circle(x, y, u * .45, o.c);
+        g.globalAlpha = 1;
+        g.shadowBlur = 0;
+      }
+      if (o.t === 'bell') {
+        g.fillStyle = '#f4c65d';
+        g.beginPath();
+        g.arc(x, y, u * .8, Math.PI, 0);
+        g.lineTo(x + u * 1.2, y + u);
+        g.lineTo(x - u * 1.2, y + u);
+        g.fill();
+        circle(x, y + u * 1.25, u * .3, '#b8862f');
+      }
+      if (o.t === 'cane') {
+        g.lineWidth = u * .55;
+        g.lineCap = 'round';
+        for (const [c, d] of [['#fff', []], ['#d9434f', [u * .4, u * .6]]]) {
+          g.strokeStyle = c;
+          g.setLineDash(d);
+          g.beginPath();
+          g.moveTo(x + u * .6, y + u * 1.5);
+          g.lineTo(x + u * .6, y - u * .5);
+          g.arc(x, y - u * .5, u * .6, 0, Math.PI, true);
+          g.stroke();
+        }
+        g.setLineDash([]);
+      }
+      if (o.t === 'gift') {
+        const w = u * 3;
+        g.fillStyle = o.c;
+        g.fillRect(x - w / 2, y - w * .6, w, w);
+        g.fillStyle = o.c === '#f4c65d' ? '#d9434f' : '#f4c65d';
+        g.fillRect(x - w * .08, y - w * .6, w * .16, w);
+        g.fillRect(x - w / 2, y - w * .2, w, w * .16);
+      }
+    }
+
+    function frame(time) {
+      const d = Math.min(devicePixelRatio || 1, 2);
+      if (cv.width !== Math.round(cv.clientWidth * d) || cv.height !== Math.round(cv.clientHeight * d)) {
+        cv.width = Math.round(cv.clientWidth * d);
+        cv.height = Math.round(cv.clientHeight * d);
+      }
+      W = cv.width / d;
+      H = cv.height / d;
+      g.setTransform(d, 0, 0, d, 0, 0);
+      g.clearRect(0, 0, W, H);
+
+      if (!paused && drag === null) angle += .006;
+
+      for (const f of snow) {
+        circle(f[0] * W, ((f[1] + (still ? 0 : time * f[2] * .000015)) % 1) * H, f[2], '#ffffff88');
+      }
+
+      const s = Math.min(W * 1.05, H * .95), base = H * .5 + s * .36;
+      const project = o => {
+        const a = o.a + angle, z = Math.sin(a) * o.r, k = 1 / (1 - z * .35);
+        return { x: W / 2 + Math.cos(a) * o.r * s * k, y: base - o.y * s * .8 * k + z * s * .12, z, k, o };
+      };
+
+      g.fillStyle = '#e8f0ff22';
+      g.beginPath();
+      g.ellipse(W / 2, base + s * .07, s * .45, s * .07, 0, 0, 7);
+      g.fill();
+
+      g.fillStyle = '#6b4330';
+      g.fillRect(W / 2 - s * .035, base - s * .03, s * .07, s * .11);
+
+      const all = needles.map(project).concat(items.map(project)).sort((a, b) => a.z - b.z);
+      for (const p of all) {
+        if (p.o.t) deco(p.o, p.x, p.y, s * p.k, time);
+        else circle(p.x, p.y, s * .011 * p.k, p.o.c);
+      }
+
+      if (star) drawStar(W / 2, base - s * .82, s * .05);
+
+      requestAnimationFrame(frame);
+    }
+
+    cv.onpointerdown = e => { drag = e.clientX; cv.setPointerCapture(e.pointerId) };
+    cv.onpointermove = e => { if (drag !== null) { angle -= (e.clientX - drag) * .01; drag = e.clientX } };
+    cv.onpointerup = cv.onpointercancel = () => drag = null;
+    requestAnimationFrame(frame);
+
+    function tick() {
+      const now = new Date();
+      const t18 = UI[lang];
+      for (const [id, m, day, hello] of [
+        ['xmas', 11, 25, t18.hello[0]],
+        ['ny', 0, 1, t18.hello[1]]
+      ]) {
+        const el = document.getElementById(id);
+        if (now.getMonth() === m && now.getDate() === day) {
+          el.innerHTML = '<b>' + hello + '</b>';
+          continue;
+        }
+        let t = new Date(now.getFullYear(), m, day);
+        if (t < now) t = new Date(now.getFullYear() + 1, m, day);
+        const s = Math.floor((t - now) / 1000);
+        el.innerHTML = [s / 86400 | 0, s / 3600 % 24 | 0, s / 60 % 60 | 0, s % 60]
+          .map((v, i) => [v, t18.units[i]])
+          .map(([v, n]) => '<span><b>' + String(v).padStart(2, '0') + '</b><small>' + n + '</small></span>')
+          .join('');
+      }
+    }
+
+    const UI = {
+      zh: {
+        title: '圣诞快乐',
+        btns: ['挂彩球', '缠彩灯', '挂铃铛', '挂糖果手杖', '放礼物', '点亮树顶星', '清空装饰'],
+        heads: ['距离圣诞节', '距离元旦'],
+        units: ['天', '时', '分', '秒'],
+        hello: ['圣诞节快乐！', '新年快乐！'],
+        wish: '愿你的冬天有暖灯，有热汤，有想见的人。<br>愿所有的等待都有回音，<br>新的一年，平安喜乐，万事顺遂。',
+        ok: '收下祝福',
+        typed: '你输入的数字：'
+      },
+      en: {
+        title: 'Merry Christmas',
+        btns: ['Baubles', 'Lights', 'Bells', 'Candy canes', 'Gifts', 'Tree star', 'Clear'],
+        heads: ['Until Christmas', 'Until New Year'],
+        units: ['days', 'hrs', 'min', 'sec'],
+        hello: ['Merry Christmas!', 'Happy New Year!'],
+        wish: 'May your winter hold warm lamps, hot soup and the people you miss.<br>May every wait be answered,<br>and the new year bring you peace and joy.',
+        ok: 'Keep this wish',
+        typed: 'You entered: '
+      }
+    };
+
+    function apply() {
+      const t = UI[lang];
+      document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      document.title = document.querySelector('h1').textContent = t.title;
+      document.querySelectorAll('[data-t]').forEach((b, i) => b.textContent = t.btns[i]);
+      document.querySelectorAll('.cd h2').forEach((h, i) => h.textContent = t.heads[i]);
+      document.querySelector('.wish p').innerHTML = t.wish;
+      document.querySelector('#dlg button').textContent = t.ok;
+      document.getElementById('lang').textContent = lang === 'zh' ? 'English' : '中文';
+      cv.setAttribute('aria-label', lang === 'zh' ? '旋转的圣诞树，可左右拖动' : 'Spinning Christmas tree, drag to turn');
+      document.getElementById('code').setAttribute('aria-label', lang === 'zh' ? '隐藏的数字输入框' : 'Hidden number input');
+      label();
+      tick();
+      // 字体按钮文字更新
+      const fontBtn = document.getElementById('font-toggle');
+      if (fontBtn) {
+        fontBtn.textContent = lang === 'zh' ? '切换字体' : 'Toggle font';
+      }
+    }
+
+    document.getElementById('lang').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; apply() };
+    tick();
+    setInterval(tick, 1000);
+
+    const input = document.getElementById('code'), dlg = document.getElementById('dlg'), msg = document.getElementById('msg');
+    msg.style.whiteSpace = 'pre-line';
+    let wait;
+
+    input.oninput = () => {
+      clearTimeout(wait);
+      input.value = input.value.replace(/\D/g, '').slice(-12);
+      // 停顿片刻再匹配；多个数字都符合时取最长的
+      wait = setTimeout(() => {
+        const hit = SECRETS.filter(s => input.value.endsWith(s.num)).sort((a, b) => b.num.length - a.num.length)[0];
+        if (!hit) return;
+        msg.textContent = UI[lang].typed + hit.num + '\n' + (lang === 'zh' ? hit.text : hit.en);
+        input.value = '';
+        input.blur();
+        dlg.showModal();
+      }, 700);
+    };
+
+    // ---------- 字体切换逻辑 ----------
+    (function() {
+      const fontBtn = document.getElementById('font-toggle');
+      let fontLoaded = false;
+      let fontLink = null;
+
+      // 动态加载字体（样式表方式加载 woff2）
+      function loadFont() {
+        if (fontLoaded) return;
+        const style = document.createElement('style');
+        style.id = 'dwrg-font-style';
+        style.textContent = `@font-face {
+          font-family: 'dwrg';
+          src: url('dwrg.woff2') format('woff2');
+          font-weight: normal;
+          font-style: normal;
+          font-display: swap;
+        }`;
+        document.head.appendChild(style);
+        fontLoaded = true;
+      }
+
+      // 切换字体类
+      fontBtn.addEventListener('click', () => {
+        const body = document.body;
+        if (body.classList.contains('font-dwrg')) {
+          // 切换回默认字体
+          body.classList.remove('font-dwrg');
+          // 更新按钮文字（保持语言同步）
+          fontBtn.textContent = (window.lang === 'zh' || document.documentElement.lang === 'zh-CN') ? '切换字体' : 'Toggle font';
+        } else {
+          // 切换到 dwrg 字体，先确保字体已加载
+          loadFont();
+          body.classList.add('font-dwrg');
+          fontBtn.textContent = (window.lang === 'zh' || document.documentElement.lang === 'zh-CN') ? '默认字体' : 'Default font';
+        }
+      });
+
+      // 为了语言切换时按钮文字正确，在 apply 函数执行后修正按钮文字。
+      // 由于 apply 是外部函数，无法直接修改。我们监听语言按钮点击后延迟更新。
+      const langBtn = document.getElementById('lang');
+      const originalLangClick = langBtn.onclick;
+      langBtn.onclick = function(e) {
+        // 先执行原来的语言切换逻辑
+        if (originalLangClick) originalLangClick.call(this, e);
+        // 延迟一点，等 apply 更新完再同步字体按钮文字
+        setTimeout(() => {
+          const isZh = document.documentElement.lang === 'zh-CN';
+          const body = document.body;
+          if (body.classList.contains('font-dwrg')) {
+            fontBtn.textContent = isZh ? '默认字体' : 'Default font';
+          } else {
+            fontBtn.textContent = isZh ? '切换字体' : 'Toggle font';
+          }
+        }, 10);
+      };
+
+      // 初始化时字体按钮文字与当前语言一致（默认中文）
+      fontBtn.textContent = '切换字体';
+    })();
+  </script>
+</body>
+</html>
